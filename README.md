@@ -1,232 +1,434 @@
 # SafePlate
 
-A MySQL database and Streamlit app for Wake County, NC restaurant inspections.
-Diners can look up any restaurant's grade and history; inspectors can see who
-needs attention, record inspections and maintain restaurant records.
+A restaurant inspection database and web application for Wake County, North Carolina, built with MySQL, Python, and Streamlit.
 
-```
-County CSVs  ->  etl/clean.py  ->  data/clean/*.csv  ->  sql/*.sql in MySQL  <-  app.py (Streamlit)
-(data/raw)       (pandas)                               (Workbench)
+SafePlate provides public access to restaurant inspection grades and history while giving inspectors tools to analyze inspection data, identify restaurants requiring attention, record inspections, and maintain restaurant records.
+
+## Features
+
+- **Restaurant Search:** Search restaurants by name and view inspection grades, scores, violations, and inspection history.
+- **County Analytics:** Explore inspection trends, grade distributions, and violation statistics through interactive charts.
+- **Inspector Dashboard:** Identify flagged restaurants and repeat offenders.
+- **Inspection Management:** Record inspections, validate inspection data, and automatically update restaurant statistics and flags.
+- **Restaurant Management:** Add and update restaurant records with database-level validation and audit logging.
+- **Automated Testing:** Run 42 SQL tests covering database functionality, validation, and transaction behavior.
+
+## Architecture
+
+SafePlate uses a Python ETL pipeline to clean Wake County's public restaurant inspection data before loading it into MySQL. A Streamlit application provides the user interface and communicates with the database through stored procedures and SQL queries.
+
+```text
+Wake County CSVs
+      |
+      v
+etl/clean.py (pandas)
+      |
+      v
+data/clean/*.csv
+      |
+      v
+sql/01_setup.sql
+      |
+      v
+MySQL Database
+      |
+      +-------------------+
+      |                   |
+      v                   v
+Stored Procedures    SQL Queries
+      |                   |
+      +---------+---------+
+                |
+                v
+       Python Database Layer
+                |
+                v
+          Streamlit App
 ```
 
-## What's in this folder
+### Technology Stack
 
-```
+| Technology | Purpose |
+|---|---|
+| Python | ETL pipeline and application logic |
+| pandas | Data cleaning and transformation |
+| MySQL 8.0+ | Relational database, queries, and stored procedures |
+| Streamlit | Interactive web application |
+| MySQL Connector/Python | Database connectivity |
+| Altair | Data visualization |
+
+## Project Structure
+
+```text
 safeplate_app/
 ├── README.md
+├── app.py                       # Streamlit application
+├── db.py                        # Database connection and procedure calls
+├── query_file.py                # Loads SQL queries from 03_queries.sql
+├── charts.py                    # Data visualization
+├── requirements.txt             # Python dependencies
 ├── etl/
-│   └── clean.py                 cleans the three raw CSVs with pandas
+│   └── clean.py                 # CSV cleaning and transformation
 ├── data/
-│   ├── raw/                     the three county downloads go here (not committed)
-│   └── clean/                   clean.py writes its output here (not committed)
-├── sql/                         run in this order
-│   ├── 01_setup.sql    1. create the database, load data/clean/*.csv
-│   ├── 02_functionality.sql     2. stats tables, view, functions, procedures, triggers, events
-│   ├── 03_queries.sql           3. the 14 analysis queries (the app reads this file)
-│   └── 04_tests.sql             4. 42 automated tests
-├── app.py                       the Streamlit pages
-├── db.py                        connects to MySQL; calls the procedures, runs the queries
-├── query_file.py                reads the queries out of sql/03_queries.sql
-├── charts.py                    charts for the query results
-├── requirements.txt             Python packages (pandas, Streamlit, MySQL connector, Altair)
+│   ├── raw/                     # Original county CSVs (not committed)
+│   └── clean/                   # Processed CSVs (not committed)
+├── sql/
+│   ├── 01_setup.sql             # Database creation and data loading
+│   ├── 02_functionality.sql     # Tables, views, functions, procedures,
+│   │                             # triggers, and scheduled events
+│   ├── 03_queries.sql           # 14 analytical queries
+│   └── 04_tests.sql             # 42 automated SQL tests
 └── .streamlit/
-    ├── config.toml              app colors
-    └── secrets.toml.example     copy to secrets.toml and add your MySQL password
+    ├── config.toml              # Application theme
+    └── secrets.toml.example     # Database credentials template
 ```
 
-All SQL is in `sql/`. The Python app contains no SQL: `db.py` calls the stored
-procedures by name, and `query_file.py` splits `03_queries.sql` at its `-- Qn.`
-headers so the app runs each query exactly as written. Edit a query in that
-file and the app uses the new version the next time it runs (results are
-cached for 10 minutes).
+### SQL and Application Architecture
 
----
+All SQL statements are maintained in the `sql/` directory. The Python application does not contain embedded SQL statements.
 
-## Part 1: Install MySQL
+- `db.py` connects to MySQL and calls stored procedures.
+- `query_file.py` reads and separates the 14 analytical queries in `sql/03_queries.sql` using the `-- Qn.` headers.
+- `charts.py` generates visualizations from query results.
+- `app.py` renders the application pages and user interactions.
 
-1. Download **MySQL Community Server 8.0 or newer** and **MySQL Workbench** from
-   <https://dev.mysql.com/downloads/>.
-   - Windows: use the MySQL Installer and pick **Developer Default** (installs both).
-   - Mac: install the server and Workbench as two separate downloads.
-2. During setup keep port **3306** and choose a **root password**. Write it down.
-3. Make sure the server is running. On Windows it starts as a service; on Mac
-   check System Settings → MySQL.
+Queries are executed as written in `03_queries.sql`. Changes to the SQL file are picked up the next time the application runs the query, subject to the application's 10-minute result cache.
 
-## Part 2: Connect Workbench and allow CSV loading
+## Database Design
 
-1. Open Workbench. On the home screen, **right-click** the *Local instance*
-   connection and choose **Edit Connection**.
-2. Open the **Advanced** tab. In the **Others** box add this line:
-   ```
+The MySQL database is named `safeplate` and contains six tables, along with supporting views, functions, stored procedures, triggers, and scheduled events.
+
+The database supports:
+
+- Restaurant and inspection record management
+- Inspection violation tracking
+- Restaurant inspection statistics
+- Automated restaurant flagging
+- Inspection validation and transaction handling
+- Audit logging for restaurant record changes
+
+### Database Scripts
+
+Run the SQL scripts in the following order:
+
+| Script | Description |
+|---|---|
+| `01_setup.sql` | Creates the database, tables, and loads the cleaned CSV data |
+| `02_functionality.sql` | Creates supporting database functionality |
+| `03_queries.sql` | Contains 14 analytical queries |
+| `04_tests.sql` | Executes 42 automated tests |
+
+The application uses stored procedures for database operations and reads analytical queries directly from `03_queries.sql`.
+
+## Data Sources
+
+SafePlate uses three publicly available datasets from Wake County Government.
+
+| Dataset | Source |
+|---|---|
+| Restaurants | [Wake County Restaurants](https://data-wake.opendata.arcgis.com/datasets/Wake::restaurants-in-wake-county) |
+| Inspections | [Food Inspections](https://data-wake.opendata.arcgis.com/datasets/Wake::food-inspections) |
+| Violations | [Food Inspection Violations](https://data-wake.opendata.arcgis.com/datasets/Wake::food-inspection-violations) |
+
+The datasets are distributed under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+
+Download all three CSV files during the same session to maintain consistency between the datasets.
+
+## Installation and Setup
+
+### Prerequisites
+
+- Python 3.10 or newer
+- MySQL Community Server 8.0 or newer
+- MySQL Workbench
+- The three Wake County CSV datasets
+
+### 1. Install MySQL
+
+Download MySQL Community Server and MySQL Workbench from [MySQL Downloads](https://dev.mysql.com/downloads/).
+
+During installation:
+
+1. Keep the default MySQL port, `3306`.
+2. Set a root password and save it securely.
+3. Ensure the MySQL server is running.
+
+On Windows, the server typically runs as a service. On macOS, check System Settings → MySQL.
+
+### 2. Configure MySQL Workbench
+
+1. Open MySQL Workbench.
+2. Right-click the Local instance connection and select **Edit Connection**.
+3. Open the **Advanced** tab.
+4. Add the following line to the Others field:
+
+   ```text
    OPT_LOCAL_INFILE=1
    ```
-   Without it, `LOAD DATA LOCAL INFILE` fails with "Loading local data is disabled".
-3. Close the window, click the connection and enter your root password. Stay
-   logged in as root: `02_functionality.sql` turns on the event scheduler.
 
-## Part 3: Set up Python
+5. Save the connection and reconnect.
 
-1. Install **Python 3.10 or newer** from <https://www.python.org/downloads/>.
-   On Windows, tick *Add Python to PATH*.
-2. Open a terminal in this `safeplate_app` folder.
-3. Create a virtual environment, activate it and install the packages:
-   ```
-   python -m venv .venv
-   ```
-   | System | Activate with |
-   |---|---|
-   | Windows PowerShell | `.venv\Scripts\Activate.ps1` |
-   | Windows cmd | `.venv\Scripts\activate.bat` |
-   | Mac / Linux | `source .venv/bin/activate` |
-   ```
-   pip install -r requirements.txt
-   ```
-   (On a Mac, use `python3` if `python` isn't found.)
-4. Give the app your MySQL login. Copy the example settings file:
-   - Windows: `copy .streamlit\secrets.toml.example .streamlit\secrets.toml`
-   - Mac / Linux: `cp .streamlit/secrets.toml.example .streamlit/secrets.toml`
+This setting enables `LOAD DATA LOCAL INFILE`, which is required to import the cleaned CSV files.
 
-   Open `.streamlit/secrets.toml` and replace `your-password` with your root
-   password. It's in `.gitignore`, so it never reaches GitHub.
+Keep the root account available during setup. The functionality script enables the MySQL event scheduler.
 
-## Part 4: Get and clean the data
+### 3. Set Up Python
 
-1. Download the three tables as CSV, **in one sitting** so they match, into
-   `data/raw/`. Keep these file names (the county's default download names):
+Install Python from [python.org](https://www.python.org/downloads/).
 
-   | Dataset | Save as | Download page |
-   |---|---|---|
-   | Restaurants in Wake County | `Restaurants_in_Wake_County.csv` | <https://data-wake.opendata.arcgis.com/datasets/Wake::restaurants-in-wake-county> |
-   | Food Inspections | `Food_Inspections.csv` | <https://data-wake.opendata.arcgis.com/datasets/Wake::food-inspections> |
-   | Food Inspection Violations | `Food_Inspection_Violations.csv` | <https://data-wake.opendata.arcgis.com/datasets/Wake::food-inspection-violations> |
+Open a terminal in the `safeplate_app` directory and create a virtual environment:
 
-   The data is from Wake County Government under CC BY 4.0. Download date: `____`
-2. With the virtual environment active, run:
-   ```
-   python etl/clean.py
-   ```
-   It writes `data/clean/restaurants.csv`, `inspections.csv` and `violations.csv`.
-   The columns come out in the order the setup script's `LOAD DATA` lines expect.
-3. Don't open the cleaned files in Excel and save them: Excel strips the
-   leading zeros from HSISIDs and changes date formats.
+```bash
+python -m venv .venv
+```
 
-**Line endings.** pandas writes the line ending of the computer it runs on:
-`\r\n` on Windows, `\n` on Mac and Linux. The setup script expects `'\r\n'`. If
-you ran `clean.py` on a Mac or Linux, change the three `LINES TERMINATED BY`
-lines in the setup script to `'\n'` (Part 5, step 1).
+Activate the environment:
 
-### What clean.py does
+| System | Command |
+|---|---|
+| Windows PowerShell | `.venv\Scripts\Activate.ps1` |
+| Windows Command Prompt | `.venv\Scripts\activate.bat` |
+| macOS / Linux | `source .venv/bin/activate` |
+
+Install the required dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+On macOS, use `python3` if `python` is not available.
+
+### 4. Configure Database Credentials
+
+Copy the example Streamlit secrets file:
+
+**Windows PowerShell or Command Prompt**
+
+```powershell
+copy .streamlit\secrets.toml.example .streamlit\secrets.toml
+```
+
+**macOS / Linux**
+
+```bash
+cp .streamlit/secrets.toml.example .streamlit/secrets.toml
+```
+
+Open `.streamlit/secrets.toml` and replace the placeholder password with your MySQL root password.
+
+The file is excluded through `.gitignore`. Never commit database credentials to version control.
+
+### 5. Download and Clean the Data
+
+Download the three CSV datasets listed in the [Data Sources](#data-sources) section and place them in `data/raw/`.
+
+Use the county's default filenames:
+
+```text
+data/raw/
+├── Restaurants_in_Wake_County.csv
+├── Food_Inspections.csv
+└── Food_Inspection_Violations.csv
+```
+
+Run the ETL script:
+
+```bash
+python etl/clean.py
+```
+
+The script generates three cleaned files:
+
+```text
+data/clean/
+├── restaurants.csv
+├── inspections.csv
+└── violations.csv
+```
+
+The output columns are ordered to match the corresponding `LOAD DATA` statements in `01_setup.sql`.
+
+**Important:** Do not open the cleaned CSV files in Excel and save them. Excel may remove leading zeros from HSISIDs or change date formats.
+
+#### ETL Processing
+
+The cleaning script performs the following transformations.
 
 **Restaurants**
-1. Removes unneeded columns: `OBJECTID`, `X`, `Y`, `GEOCODESTATUS`, `PERMITID`, `SHAPE`.
-2. Trims text and title-cases names, addresses, city, postal code, phone and facility type.
-3. Upper-cases the state.
-4. Removes restaurants missing `HSISID`, `NAME`, `ADDRESS1`, `CITY`, `STATE` or `POSTALCODE`.
-5. Removes duplicate `HSISID`s, keeping the first row.
-6. Cuts postal codes to five digits (`27608-1710` → `27608`); a code that
-   doesn't start with five digits becomes `00000`.
-7. Removes numeric prefixes from facility types (`1 - Restaurant` → `Restaurant`).
-8. Converts opening dates to `YYYY-MM-DD`.
+
+- Removes unused columns, including `OBJECTID`, `X`, `Y`, `GEOCODESTATUS`, `PERMITID`, and `SHAPE`.
+- Trims whitespace and normalizes text fields.
+- Converts state abbreviations to uppercase.
+- Removes records missing required restaurant identifiers or address fields.
+- Removes duplicate HSISIDs, keeping the first record.
+- Normalizes ZIP codes to five digits.
+- Removes numeric prefixes from facility types.
+- Converts opening dates to `YYYY-MM-DD`.
 
 **Inspections**
-1. Removes `OBJECTID` and `PERMITID`.
-2. Trims and title-cases descriptions and inspector names.
-3. Removes rows missing `HSISID`, `SCORE` or `DATE_`.
-4. Converts `DATE_` to `YYYY-MM-DD` and renames it `DATE`.
-5. Removes numeric prefixes from inspection types and title-cases them.
+
+- Removes unused columns, including `OBJECTID` and `PERMITID`.
+- Trims and normalizes descriptions and inspector names.
+- Removes records missing HSISID, score, or inspection date.
+- Converts inspection dates to `YYYY-MM-DD` and renames `DATE_` to `DATE`.
+- Normalizes inspection types and removes numeric prefixes.
 
 **Violations**
-1. Removes `OBJECTID`, `CATEGORY`, `STATECODE`, `CDCRISKFACTOR`, `CDCDATAITEM`, `PERMITID`.
-2. Trims text and collapses repeated spaces in codes, severity, descriptions,
-   inspector, comments, observation and violation types.
-3. Title-cases `SEVERITY` and upper-cases `VIOLATIONTYPE`.
-4. Converts `INSPECTDATE` to `YYYY-MM-DD` and renames it `DATE`.
-5. Converts `POINTVALUE` and `QUESTIONNO` to numbers; removes rows whose point value is missing or invalid.
-6. Treats `Not Provided` and blank text as missing, then removes rows missing
-   `HSISID`, `DATE`, `QUESTIONNO`, `INSPECTEDBY`, `VIOLATIONCODE` or `SEVERITY`.
 
-The setup script then finishes the job in MySQL: it keeps only inspections
-whose restaurant exists, and links each violation to its inspection by
-restaurant and date (dropping violations with no matching inspection).
+- Removes unused columns, including `OBJECTID`, `CATEGORY`, `STATECODE`, `CDCRISKFACTOR`, `CDCDATAITEM`, and `PERMITID`.
+- Trims text and normalizes whitespace across text fields.
+- Normalizes severity and violation type values.
+- Converts inspection dates to `YYYY-MM-DD` and renames `INSPECTDATE` to `DATE`.
+- Converts point values and question numbers to numeric values.
+- Removes records with invalid point values or missing required fields.
+- Treats blank text and `Not Provided` as missing values.
 
-## Part 5: Build the database
+After loading, the setup script performs additional validation by removing inspections without a matching restaurant and violations without a matching inspection.
 
-Run each file with the **plain lightning bolt** (runs the whole file), not the
-bolt with a cursor (runs one statement).
+### 6. Build the Database
 
-1. **Edit the setup script.** Open `01_setup.sql` (File → Open SQL
-   Script) and replace the three `/your-file-location/` paths with the full path
-   to `data/clean/`, using forward slashes even on Windows, e.g.
-   `'C:/Users/you/safeplate_app/data/clean/restaurants.csv'`. Check the line
-   endings (see Part 4).
-2. **Run `01_setup.sql`.** It creates the `safeplate` database and loads
-   the data. To check: refresh the **Schemas** panel, expand `safeplate`,
-   right-click `restaurant` → *Select Rows*.
-3. **Run `02_functionality.sql`.** The `DELIMITER` lines work as written in Workbench.
-4. **Run `04_tests.sql`.** The last result tab should read **42 / 42 tests
-   passed**. A failing row's `detail` column says why.
-5. **Optional: run `03_queries.sql`** to see all 14 results, each in its own tab.
+Open MySQL Workbench and connect using the configured root account.
 
-**ER diagram for the report:** Database → Reverse Engineer… → pick your
-connection → select `safeplate` → finish. Lay out the six tables and use
-File → Export → Export as PNG.
+Execute the SQL scripts in the following order.
 
-## Part 6: Run the app
+#### Step 1: Configure the Setup Script
 
+Open `sql/01_setup.sql`.
+
+Replace the three `/your-file-location/` placeholders with the full paths to the cleaned CSV files.
+
+Use forward slashes, including on Windows:
+
+```sql
+'C:/Users/you/safeplate_app/data/clean/restaurants.csv'
 ```
+
+Check the line endings used by the cleaned CSV files.
+
+**Line endings:** pandas writes `\r\n` on Windows and `\n` on macOS and Linux. The setup script expects `'\r\n'` by default. If the cleaning script ran on macOS or Linux, change the three `LINES TERMINATED BY` clauses in `01_setup.sql` to `'\n'`.
+
+#### Step 2: Create the Database
+
+Open `01_setup.sql` and execute the entire script using the plain lightning bolt in Workbench.
+
+This creates the `safeplate` database, creates its tables, and imports the cleaned data.
+
+To verify the import, refresh the Schemas panel, expand `safeplate`, and select rows from the `restaurant` table.
+
+#### Step 3: Create Database Functionality
+
+Open and execute:
+
+```text
+sql/02_functionality.sql
+```
+
+This creates the supporting views, functions, stored procedures, triggers, and scheduled events.
+
+The `DELIMITER` statements work as written in MySQL Workbench.
+
+#### Step 4: Run the Tests
+
+Open and execute:
+
+```text
+sql/04_tests.sql
+```
+
+The final result should indicate:
+
+```text
+42 / 42 tests passed
+```
+
+If a test fails, inspect its `detail` column for the error description.
+
+#### Step 5: Run the Analytical Queries
+
+Optionally, execute:
+
+```text
+sql/03_queries.sql
+```
+
+This runs all 14 analytical queries, each in its own result tab.
+
+**Important:** Use the plain lightning bolt to execute the entire script, not the lightning bolt with a cursor, which executes only the selected statement.
+
+### 7. Run the Application
+
+With the virtual environment active, start Streamlit:
+
+```bash
 streamlit run app.py
 ```
 
-Your browser opens at <http://localhost:8501>. Quick check: on **Look up a
-restaurant**, search "pizza" and click a result row. You should see a grade
-card, a score chart and the inspection history.
+The application opens in your browser at:
 
-Stop the app with Ctrl+C. Next time: activate the virtual environment, then
-`streamlit run app.py`.
+<http://localhost:8501>
 
----
+To verify the installation:
 
-## What each page uses
+1. Open **Look up a restaurant**.
+2. Search for a restaurant, such as "pizza".
+3. Select a result.
+4. Confirm that the restaurant's grade, score chart, and inspection history appear.
 
-| Page | Who it's for | What it calls in the database |
+Stop the application with `Ctrl+C`.
+
+For subsequent sessions, activate the virtual environment and run `streamlit run app.py` again.
+
+## Application Pages
+
+| Page | Audience | Database Operations |
 |---|---|---|
-| Look up a restaurant | Diners | `sp_search_restaurants`, `sp_restaurant_report` |
-| County trends | Everyone | Q2, Q3, Q5, Q6, Q9, Q11, Q12, Q14 |
+| Look up a restaurant | Public | `sp_search_restaurants`, `sp_restaurant_report` |
+| County trends | Public | Q2, Q3, Q5, Q6, Q9, Q11, Q12, Q14 |
 | Inspector desk | Inspectors | Q4, Q7, Q8, Q10, Q13 |
-| Record an inspection | Inspectors | `sp_record_inspection` (one transaction; triggers update stats and flags) |
-| Add or edit a restaurant | Staff | `sp_add_restaurant`, `sp_update_restaurant` (triggers validate and audit) |
+| Record an inspection | Inspectors | `sp_record_inspection` |
+| Add or edit a restaurant | Staff | `sp_add_restaurant`, `sp_update_restaurant` |
 
-Error messages from the triggers and procedures (for example "ZIP code must be
-exactly 5 digits.") are shown on screen as written.
+Database validation errors from stored procedures and triggers are displayed in the application.
 
-## Demo script (poster session and screenshots)
+### Inspection Recording
 
-1. **Look up a restaurant:** search "pizza", open one; show the grade card,
-   score history and violations.
-2. **County trends:** the grade distribution (Q2) and yearly trend (Q6); open
-   *SQL* under a chart to show the query behind it.
-3. **Inspector desk:** *Flagged now* (Q13), then *Repeat offenders* (Q4).
-4. **Record an inspection:** pick a restaurant with an A, enter score 72 with
-   one Priority violation, save. The grade card drops to C and the restaurant is
-   flagged by the trigger. Then try a second inspection on the same date to
-   show the procedure's error. For the rollback, show the "transaction:
-   ...and NOTHING from that inspection was saved" row of the test results.
-5. **Add or edit a restaurant:** enter ZIP `2760` to show the trigger's error,
-   then fix it.
+The inspection workflow uses a database transaction to record an inspection and its associated violations.
 
-Anything you add while trying the app stays in the database. Before final
-screenshots or the test run for the report, rebuild (Part 5, steps 2–3).
+Triggers automatically update restaurant statistics and flags when an inspection is recorded.
+
+If validation fails, the transaction is rolled back so that no partial inspection data is saved.
+
+### Restaurant Management
+
+The restaurant management interface supports adding and updating restaurant records.
+
+Stored procedures and triggers validate submitted data and maintain audit information.
 
 ## Troubleshooting
 
-| Problem | Fix |
+| Problem | Resolution |
 |---|---|
-| `FileNotFoundError` from `clean.py` | The raw files aren't in `data/raw/` or don't have the names in Part 4. |
-| "Loading local data is disabled" | Redo Part 2, step 2, then reconnect. |
-| Error 1290 / `secure_file_priv` | `LOCAL` is missing from a load line, or Part 2 isn't done. |
-| A table loads 0 rows or one giant row | Check the paths, and the `'\r\n'` / `'\n'` line endings (Part 4). |
-| "Can't connect to MySQL" in the app | The server isn't running, or the port isn't 3306. |
-| "Access denied" | The user or password in `secrets.toml` is wrong. Try the same login in Workbench. |
-| `streamlit` not found | The virtual environment isn't active (Part 3, step 3). |
-| An error shows under a chart | That query fails in MySQL too. Run it in Workbench to see the full error. |
-| Want a clean start | Re-run `01_setup.sql`, then `02_functionality.sql`. |
+| `FileNotFoundError` from `clean.py` | Confirm that the raw CSV files exist in `data/raw/` and use the expected filenames. |
+| `Loading local data is disabled` | Enable `OPT_LOCAL_INFILE=1` in Workbench and reconnect. |
+| MySQL error 1290 / `secure_file_priv` | Confirm that `LOCAL` is included in the `LOAD DATA` statements and that local file loading is enabled. |
+| A table loads zero rows or one large row | Verify the CSV paths, file encoding, and `LINES TERMINATED BY` settings. |
+| `Can't connect to MySQL` | Ensure the MySQL server is running and the connection uses port `3306`. |
+| `Access denied` | Verify the username and password in `.streamlit/secrets.toml`. Test the same credentials in Workbench. |
+| `streamlit` not found | Activate the virtual environment and install the requirements. |
+| A chart displays a SQL error | Run the corresponding query in Workbench to inspect the full MySQL error. |
+| Need to rebuild the database | Re-run `01_setup.sql`, followed by `02_functionality.sql`. |
+
+## Data Integrity and Security
+
+- Database credentials are stored in `.streamlit/secrets.toml` and excluded from version control.
+- Raw and cleaned datasets are not committed to the repository.
+- Restaurant identifiers are normalized during ETL processing to preserve consistency.
+- Stored procedures and triggers enforce validation and maintain database integrity.
+- Inspection recording uses a transaction to prevent partial writes.
+- The SQL test suite verifies database behavior and validation rules.
+
+## License and Data Attribution
+
+SafePlate uses publicly available restaurant inspection data from Wake County Government, distributed under CC BY 4.0.
+
+The project uses the data for restaurant inspection lookup, analytics, and inspection management.
