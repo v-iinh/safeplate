@@ -20,7 +20,7 @@ safeplate_app/
 │   ├── raw/                     the three county downloads go here (not committed)
 │   └── clean/                   clean.py writes its output here (not committed)
 ├── sql/                         run in this order
-│   ├── safeplate_SET-UP_.sql    1. create the database, load data/clean/*.csv
+│   ├── 01_setup.sql    1. create the database, load data/clean/*.csv
 │   ├── 02_functionality.sql     2. stats tables, view, functions, procedures, triggers, events
 │   ├── 03_queries.sql           3. the 14 analysis queries (the app reads this file)
 │   └── 04_tests.sql             4. 42 automated tests
@@ -154,12 +154,12 @@ restaurant and date (dropping violations with no matching inspection).
 Run each file with the **plain lightning bolt** (runs the whole file), not the
 bolt with a cursor (runs one statement).
 
-1. **Edit the setup script.** Open `sql/safeplate_SET-UP_.sql` (File → Open SQL
+1. **Edit the setup script.** Open `01_setup.sql` (File → Open SQL
    Script) and replace the three `/your-file-location/` paths with the full path
    to `data/clean/`, using forward slashes even on Windows, e.g.
    `'C:/Users/you/safeplate_app/data/clean/restaurants.csv'`. Check the line
    endings (see Part 4).
-2. **Run `safeplate_SET-UP_.sql`.** It creates the `safeplate` database and loads
+2. **Run `01_setup.sql`.** It creates the `safeplate` database and loads
    the data. To check: refresh the **Schemas** panel, expand `safeplate`,
    right-click `restaurant` → *Select Rows*.
 3. **Run `02_functionality.sql`.** The `DELIMITER` lines work as written in Workbench.
@@ -229,4 +229,4 @@ screenshots or the test run for the report, rebuild (Part 5, steps 2–3).
 | "Access denied" | The user or password in `secrets.toml` is wrong. Try the same login in Workbench. |
 | `streamlit` not found | The virtual environment isn't active (Part 3, step 3). |
 | An error shows under a chart | That query fails in MySQL too. Run it in Workbench to see the full error. |
-| Want a clean start | Re-run `safeplate_SET-UP_.sql`, then `02_functionality.sql`. |
+| Want a clean start | Re-run `01_setup.sql`, then `02_functionality.sql`. |
