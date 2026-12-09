@@ -301,6 +301,51 @@ WHERE violationtype IS NOT NULL;
 
 DROP TABLE violation_stage;
 
+-- Populate inspection type lookup table
+INSERT INTO inspection_type (inspection_type)
+SELECT DISTINCT type
+FROM inspection
+WHERE type IS NOT NULL;
+
+-- Add Foreign Key Constraints to Lookup Tables
+-- Restaurant foreign keys
+ALTER TABLE restaurant
+ADD CONSTRAINT fk_restaurant_city
+    FOREIGN KEY (city)
+    REFERENCES city_lookup(city_name),
+
+ADD CONSTRAINT fk_restaurant_zip
+    FOREIGN KEY (postalcode)
+    REFERENCES zip_code(postalcode),
+
+ADD CONSTRAINT fk_restaurant_state
+    FOREIGN KEY (state)
+    REFERENCES state_lookup(state_code),
+
+ADD CONSTRAINT fk_restaurant_facility_type
+    FOREIGN KEY (facilitytype)
+    REFERENCES facility_type(facility_type);
+
+-- Inspection foreign key
+ALTER TABLE inspection
+ADD CONSTRAINT fk_inspection_type
+    FOREIGN KEY (type)
+    REFERENCES inspection_type(inspection_type);
+
+-- Violation foreign keys
+ALTER TABLE violation
+ADD CONSTRAINT fk_violation_severity
+    FOREIGN KEY (severity)
+    REFERENCES severity_lookup(severity_name),
+
+ADD CONSTRAINT fk_violation_observation_type
+    FOREIGN KEY (observationtype)
+    REFERENCES observation_type(observation_type),
+
+ADD CONSTRAINT fk_violation_type
+    FOREIGN KEY (violationtype)
+    REFERENCES violation_type_lookup(violation_type);
+
 -- Quick check: row counts per table.
 SELECT 'restaurant' AS table_name, COUNT(*) AS row_count FROM restaurant
 UNION ALL SELECT 'inspector',  COUNT(*) FROM inspector
