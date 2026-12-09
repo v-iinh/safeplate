@@ -111,7 +111,7 @@ CREATE TABLE state_lookup (
 SET GLOBAL local_infile = 1;
 
 -- >>> CHANGE THIS PATH (1 of 3) <<<
-LOAD DATA LOCAL INFILE 'YOUR_PATH_TO/safeplate/data/clean/restaurants.csv'
+LOAD DATA LOCAL INFILE '/Users/vinh/Documents/GitHub/safeplate/data/clean/restaurants.csv'
 INTO TABLE restaurant
 FIELDS TERMINATED BY ','
 ENCLOSED BY '"'
@@ -162,7 +162,7 @@ CREATE TABLE inspection_stage (
 );
 
 -- >>> CHANGE THIS PATH (2 of 3) <<<
-LOAD DATA LOCAL INFILE 'YOUR_PATH_TO/safeplate/data/clean/inspections.csv'
+LOAD DATA LOCAL INFILE '/Users/vinh/Documents/GitHub/safeplate/data/clean/inspections.csv'
 INTO TABLE inspection_stage
 FIELDS TERMINATED BY ','
 ENCLOSED BY '"'
@@ -220,7 +220,7 @@ CREATE TABLE violation_stage (
 );
 
 -- >>> CHANGE THIS PATH (3 of 3) <<<
-LOAD DATA LOCAL INFILE 'YOUR_PATH_TO/safeplate/data/clean/violations.csv'
+LOAD DATA LOCAL INFILE '/Users/vinh/Documents/GitHub/safeplate/data/clean/violations.csv'
 INTO TABLE violation_stage
 FIELDS TERMINATED BY ','
 ENCLOSED BY '"'
