@@ -114,6 +114,7 @@ def clean_inspections(inspections: pd.DataFrame) -> pd.DataFrame:
                 .astype('string')
                 .str.strip()
                 .str.title()
+                .str.replace(r'\s+', ' ', regex=True)
             )
 
     # Remove rows with missing required values
@@ -199,6 +200,16 @@ def clean_violations(violations: pd.DataFrame) -> pd.DataFrame:
         violations['QUESTIONNO'] = pd.to_numeric(
             violations['QUESTIONNO'],
             errors='coerce'
+        )
+
+    # Standardize SHORTDESC (& to and, / to or)
+    if 'SHORTDESC' in violations.columns:
+        violations['SHORTDESC'] = (
+            violations['SHORTDESC']
+            .str.replace('&', ' and ', regex=False)
+            .str.replace('/', ' or ', regex=False)
+            .str.replace(r'\s+', ' ', regex=True)
+            .str.strip()
         )
 
     # Remove rows with missing required values
