@@ -20,148 +20,24 @@ st.set_page_config(page_title="SafePlate", page_icon="🍽️", layout="wide")
 PAGES = ["Look up a restaurant", "County trends", "Inspector desk",
          "Record an inspection", "Add or edit a restaurant"]
 SEVERITIES = ["Priority", "Priority Foundation", "Core"]
+# Queries that already have a place on a page. Q1 is the search page's procedure.
+PLACED_QUERIES = {"Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9", "Q10",
+                  "Q11", "Q12", "Q13", "Q14"}
 
 st.markdown("""
 <style>
-:root {
-  --ink: #19332b;
-  --muted: #65756e;
-  --line: #e2e9e3;
-  --canvas: #f5f7f4;
-  --surface: #ffffff;
-  --green: #176b4a;
-  --green-dark: #104c36;
-}
-
-[data-testid="stAppViewContainer"] { background:var(--canvas); color:var(--ink); }
-[data-testid="stMain"] .block-container {
-  max-width:1440px; padding:2.5rem 3.25rem 4rem;
-}
-[data-testid="stSidebar"] {
-  background:linear-gradient(180deg, #123b2e 0%, #102e25 100%);
-}
-[data-testid="stSidebar"] > div:first-child { background:transparent; }
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
-  color:#c0d3ca;
-}
-[data-testid="stSidebar"] hr { border-color:#ffffff26; }
-[data-testid="stSidebar"] [data-testid="stRadio"] label {
-  border-radius:9px; padding:.45rem .55rem; transition:background .15s ease;
-}
-[data-testid="stWidgetLabel"] p,
-[data-testid="stTextInput"] label,
-[data-testid="stNumberInput"] label,
-[data-testid="stDateInput"] label,
-[data-testid="stSelectbox"] label,
-[data-testid="stMultiSelect"] label,
-[data-testid="stCheckbox"] label {
-  color:var(--ink);
-}
-[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
-  background:#ffffff12;
-}
-.brand { display:flex; align-items:center; gap:.75rem; margin:.15rem 0 .45rem; }
-.brand-mark {
-  display:grid; place-items:center; width:2.55rem; height:2.55rem;
-  border:1px solid #ffffff3d; border-radius:11px; color:#fff;
-  background:#ffffff12; font-size:.88rem; font-weight:800; letter-spacing:.04em;
-}
-.brand-name { color:#fff; font-size:1.2rem; font-weight:750; letter-spacing:-.03em; }
-.brand-caption { color:#a9c2b5; font-size:.78rem; margin-top:.08rem; }
-.nav-label {
-  color:#86aa98; font-size:.68rem; font-weight:700; letter-spacing:.12em;
-  text-transform:uppercase; margin:1.45rem 0 .35rem;
-}
-.page-heading { margin:0 0 1.65rem; }
-.page-heading .eyebrow {
-  color:var(--green); font-size:.72rem; font-weight:750; letter-spacing:.12em;
-  text-transform:uppercase; margin-bottom:.45rem;
-}
-.page-heading h1 {
-  color:var(--ink); font-size:2.2rem; font-weight:750; letter-spacing:-.045em;
-  line-height:1.12; margin:0;
-}
-.page-heading p { color:var(--muted); font-size:1rem; margin:.6rem 0 0; }
-h2, h3 { color:var(--ink); letter-spacing:-.025em; }
-[data-testid="stCaptionContainer"] { color:var(--muted); }
-[data-testid="stMetric"] {
-  background:var(--surface); border:1px solid var(--line); border-radius:12px;
-  padding:1rem 1.1rem; box-shadow:0 2px 8px #19332b08;
-}
-[data-testid="stMetricLabel"] { color:var(--muted); }
-[data-testid="stMetricValue"] { color:var(--ink); }
-[data-testid="stForm"] {
-  background:var(--surface); border:1px solid var(--line); border-radius:14px;
-  padding:1.15rem 1.25rem 1rem; box-shadow:0 3px 12px #19332b08;
-}
-[data-testid="stTextInput"] input,
-[data-testid="stNumberInput"] input,
-[data-testid="stDateInput"] input,
-[data-testid="stTextArea"] textarea,
-[data-testid="stSelectbox"] [data-baseweb="select"] > div,
-[data-testid="stMultiSelect"] [data-baseweb="select"] > div {
-  background-color:#fff !important; color:var(--ink) !important;
-  border-color:#cbd6ce !important; border-radius:8px;
-}
-[data-testid="stTextInput"] input,
-[data-testid="stNumberInput"] input,
-[data-testid="stDateInput"] input,
-[data-testid="stTextArea"] textarea {
-  padding:.62rem .8rem; caret-color:var(--green);
-}
-[data-testid="stTextInput"] input::placeholder,
-[data-testid="stNumberInput"] input::placeholder,
-[data-testid="stTextArea"] textarea::placeholder {
-  color:#84928a !important; opacity:1;
-}
-[data-testid="stButton"] button,
-[data-testid="stFormSubmitButton"] button {
-  border-radius:8px; font-weight:650; transition:all .15s ease;
-}
-[data-testid="stFormSubmitButton"] button[kind="primary"],
-[data-testid="stButton"] button[kind="primary"] {
-  background:var(--green); border-color:var(--green);
-}
-[data-testid="stFormSubmitButton"] button[kind="primary"]:hover,
-[data-testid="stButton"] button[kind="primary"]:hover {
-  background:var(--green-dark); border-color:var(--green-dark);
-}
-[data-testid="stDataFrame"] {
-  border:1px solid var(--line); border-radius:10px; overflow:hidden;
-}
-[data-testid="stTabs"] [data-baseweb="tab-list"] {
-  gap:.35rem; border-bottom:1px solid var(--line);
-}
-[data-testid="stTabs"] [data-baseweb="tab"] {
-  color:var(--muted); padding:.65rem .95rem;
-}
-[data-testid="stTabs"] [aria-selected="true"] {
-  color:var(--green); border-bottom-color:var(--green);
-}
-.grade-card {
-  background:var(--surface); color:var(--ink); border:1px solid var(--line);
-  border-top:4px solid var(--green); border-radius:13px; width:9.5rem;
-  padding:.8rem .7rem .85rem; text-align:center;
-  box-shadow:0 4px 14px #19332b0d;
-}
-.grade-card .label { color:var(--muted); font-size:.76rem; font-weight:600; }
-.grade-card .letter {
-  color:var(--green); font-size:5rem; font-weight:800; line-height:1;
-  margin:.25rem 0;
-}
-.grade-card .score { font-size:1.15rem; font-weight:700; }
-.grade-card.none .letter { color:#97a39c; font-size:2rem; padding:1.45rem 0; }
-.flag, .clear {
-  display:inline-block; padding:.28rem .7rem; border-radius:999px;
-  font-weight:650; font-size:.8rem;
-}
-.flag { background:#fce8e5; color:#a32e27; }
-.clear { background:#e7f2eb; color:#236342; }
-@media (max-width: 720px) {
-  [data-testid="stMain"] .block-container { padding:1.75rem 1.25rem 3rem; }
-  .page-heading h1 { font-size:1.8rem; }
-}
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&display=swap');
+.grade-card { background:#FFFFFF; color:#000000; border:4px solid #000000;
+  width:9.5rem; padding:.6rem .5rem .7rem; text-align:center;
+  font-family:'Archivo', 'Arial Narrow', Arial, sans-serif; }
+.grade-card .label { font-size:.8rem; font-weight:500; letter-spacing:.02em; }
+.grade-card .letter { font-size:5.5rem; font-weight:800; line-height:1; margin:.15rem 0; }
+.grade-card .score { font-size:1.15rem; font-weight:500; }
+.grade-card.none .letter { font-size:2.2rem; padding:1.6rem 0; }
+.flag { display:inline-block; padding:.15rem .55rem; border-radius:3px;
+  background:#B3261E; color:#FFFFFF; font-weight:600; font-size:.85rem; }
+.clear { display:inline-block; padding:.15rem .55rem; border-radius:3px;
+  background:#E6F0EA; color:#1E5A38; font-weight:600; font-size:.85rem; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -172,14 +48,6 @@ def go_to(page, hsisid=None):
     st.session_state.page = page
     if hsisid is not None:
         st.session_state.hsisid = int(hsisid)
-
-
-def page_header(section, title, description):
-    st.markdown(
-        f'<div class="page-heading"><div class="eyebrow">{html.escape(section)}</div>'
-        f'<h1>{html.escape(title)}</h1><p>{html.escape(description)}</p></div>',
-        unsafe_allow_html=True,
-    )
 
 
 def grade_card(grade, score, when):
@@ -245,8 +113,8 @@ def blank(value):
 # ---------------------------------------------------------------- pages
 
 def page_lookup():
-    page_header("Restaurant discovery", "Look up a restaurant",
-                "Search Wake County restaurants and see every inspection on record.")
+    st.title("Look up a restaurant")
+    st.write("Search Wake County restaurants and see every inspection on record.")
 
     with st.form("search"):
         c1, c2, c3 = st.columns([3, 2, 2])
@@ -362,9 +230,9 @@ def restaurant_report(hsisid):
 
 
 def page_trends(queries):
-    page_header("Data & insights", "County trends",
-                "Explore inspection patterns across Wake County. Open the SQL expander "
-                "beneath any result to see how it was calculated.")
+    st.title("County trends")
+    st.write("How Wake County restaurants are doing overall. Each chart is one of our "
+             "queries; open “SQL” under a chart to see it.")
     show_query(queries, "Q2")
     show_query(queries, "Q6")
     c1, c2 = st.columns(2)
@@ -380,10 +248,20 @@ def page_trends(queries):
         show_query(queries, "Q9")
     show_query(queries, "Q14")
 
+    # Any query in 03_queries.sql that no page above uses (for example Q15 onward)
+    # shows up here automatically, so new queries appear without editing this file.
+    extras = [qid for qid in queries if qid not in PLACED_QUERIES]
+    if extras:
+        st.divider()
+        st.header("More questions")
+        for qid in extras:
+            show_query(queries, qid)
+
 
 def page_inspector(queries):
-    page_header("Operations", "Inspector desk",
-                "Review restaurants that need attention and track inspection outcomes.")
+    st.title("Inspector desk")
+    st.write("Restaurants that need attention. Copy an HSISID into "
+             "“Record an inspection” to log a visit.")
     tabs = st.tabs(["Flagged now", "Repeat offenders", "Score drops", "Most improved",
                     "Inspector consistency"])
     for tab, qid in zip(tabs, ["Q13", "Q4", "Q7", "Q10", "Q8"]):
@@ -392,9 +270,9 @@ def page_inspector(queries):
 
 
 def page_record():
-    page_header("Operations", "Record an inspection",
-                "Save an inspection and its violations together. If any violation is rejected, "
-                "nothing is saved.")
+    st.title("Record an inspection")
+    st.write("The inspection and all of its violations are saved together. If any violation "
+             "is rejected, nothing is saved.")
 
     hsisid = st.number_input("Restaurant HSISID", min_value=0, step=1, format="%d",
                              value=st.session_state.get("hsisid", 0))
@@ -522,8 +400,7 @@ def check_fields(f):
 
 
 def page_manage():
-    page_header("Restaurant records", "Add or edit a restaurant",
-                "Keep restaurant details current in the Wake County inspection directory.")
+    st.title("Add or edit a restaurant")
     add_tab, edit_tab = st.tabs(["Add a restaurant", "Edit a restaurant"])
 
     with add_tab:
@@ -588,15 +465,10 @@ def page_manage():
 # ---------------------------------------------------------------- layout
 
 with st.sidebar:
-    st.markdown(
-        '<div class="brand"><div class="brand-mark">SP</div><div>'
-        '<div class="brand-name">SafePlate</div>'
-        '<div class="brand-caption">Wake County, NC</div></div></div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown("## SafePlate")
+    st.caption("Wake County, NC restaurant inspections")
     if "page" not in st.session_state:
         st.session_state.page = PAGES[0]
-    st.markdown('<div class="nav-label">Workspace</div>', unsafe_allow_html=True)
     st.radio("Go to", PAGES, key="page", label_visibility="collapsed")
     st.divider()
     st.caption("Data: Wake County Open Data (CC BY 4.0). Grades follow NC rule "

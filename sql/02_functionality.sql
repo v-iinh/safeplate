@@ -8,6 +8,7 @@ DROP EVENT     IF EXISTS ev_nightly_refresh_stats;
 DROP EVENT     IF EXISTS ev_weekly_purge_audit;
 DROP TRIGGER   IF EXISTS trg_restaurant_before_insert;
 DROP TRIGGER   IF EXISTS trg_restaurant_before_update;
+DROP TRIGGER   IF EXISTS trg_restaurant_after_insert;
 DROP TRIGGER   IF EXISTS trg_restaurant_after_update;
 DROP TRIGGER   IF EXISTS trg_inspection_before_insert;
 DROP TRIGGER   IF EXISTS trg_inspection_after_insert;
@@ -76,20 +77,30 @@ CREATE TABLE restaurant_audit (
 
 -- One row per inspection with its violation totals.
 CREATE VIEW v_inspection_summary AS
-SELECT i.inspection_id,
+SELECT
+       i.inspection_id,
        i.hsisid,
-       i.`date`                                               AS inspection_date,
+       i.`date` AS inspection_date,
        i.score,
-       i.`type`                                               AS inspection_type,
-       i.inspector,
-       COUNT(v.violation_id)                                  AS violation_count,
-       COALESCE(SUM(v.severity = 'Priority'), 0)              AS priority_count,
-       COALESCE(SUM(v.severity = 'Priority Foundation'), 0)   AS priority_foundation_count,
-       COALESCE(SUM(v.severity = 'Core'), 0)                  AS core_count,
-       COALESCE(SUM(v.pointvalue), 0)                         AS points_deducted
+       i.`type` AS inspection_type,
+       ins.inspector,
+       COUNT(v.violation_id) AS violation_count,
+       COALESCE(SUM(v.severity = 'Priority'), 0) AS priority_count,
+       COALESCE(SUM(v.severity = 'Priority Foundation'), 0) AS priority_foundation_count,
+       COALESCE(SUM(v.severity = 'Core'), 0) AS core_count,
+       COALESCE(SUM(v.pointvalue), 0) AS points_deducted
 FROM inspection i
-LEFT JOIN violation v ON v.inspection_id = i.inspection_id
-GROUP BY i.inspection_id, i.hsisid, i.`date`, i.score, i.`type`, i.inspector;
+LEFT JOIN inspector ins            -- LEFT: keep inspections with no inspector on file
+    ON ins.inspector_id = i.inspector_id
+LEFT JOIN violation v
+    ON v.inspection_id = i.inspection_id
+GROUP BY
+       i.inspection_id,
+       i.hsisid,
+       i.`date`,
+       i.score,
+       i.`type`,
+       ins.inspector;
 
 DELIMITER $$
 
@@ -253,19 +264,23 @@ BEGIN
   ORDER BY v.inspection_date DESC, v.inspection_id DESC;
 
   -- 3) violations, newest first, most serious first
-  SELECT violation_id, inspection_id,
-         `date`         AS violation_date,
-         violationcode  AS violation_code,
-         severity,
-         shortdesc      AS short_desc,
-         pointvalue     AS point_value,
-         comments,
-         inspectedby    AS inspected_by
-  FROM violation
-  WHERE hsisid = p_hsisid
-  ORDER BY `date` DESC,
-           FIELD(severity, 'Priority', 'Priority Foundation', 'Core'),
-           violation_id;
+SELECT
+       v.violation_id,
+       v.inspection_id,
+       v.`date` AS violation_date,
+       v.violationcode AS violation_code,
+       v.severity,
+       v.shortdesc AS short_desc,
+       v.pointvalue AS point_value,
+       v.comments,
+       ins.inspector AS inspected_by
+FROM violation v
+JOIN inspector ins
+     ON ins.inspector_id = v.inspector_id
+WHERE v.hsisid = p_hsisid
+ORDER BY v.`date` DESC,
+         FIELD(v.severity, 'Priority', 'Priority Foundation', 'Core'),
+         v.violation_id;
 END$$
 
 CREATE PROCEDURE sp_add_restaurant(
@@ -341,6 +356,7 @@ CREATE PROCEDURE sp_record_inspection(
   OUT p_inspection_id    INT
 )
 BEGIN
+  DECLARE v_inspector_id INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -357,24 +373,63 @@ BEGIN
   IF EXISTS (SELECT 1 FROM inspection WHERE hsisid = p_hsisid AND `date` = p_date) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This restaurant already has an inspection on that date.';
   END IF;
+  IF p_inspector IS NULL OR TRIM(p_inspector) = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Inspector name is required.';
+  END IF;
   IF p_violations IS NOT NULL AND JSON_TYPE(p_violations) <> 'ARRAY' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Violations must be a JSON array.';
   END IF;
 
   START TRANSACTION;
 
-    INSERT INTO inspection (hsisid, score, `date`, description, `type`, inspector)
-    VALUES (p_hsisid, p_score, p_date, p_description, p_type, p_inspector);
+  -- Inside the transaction, so a new inspector is rolled back too if
+  -- anything below fails.
+  SET v_inspector_id = (SELECT inspector_id FROM inspector
+                        WHERE inspector = TRIM(p_inspector) LIMIT 1);
+  IF v_inspector_id IS NULL THEN
+    INSERT INTO inspector (inspector) VALUES (TRIM(p_inspector));
+    SET v_inspector_id = LAST_INSERT_ID();
+  END IF;
+
+INSERT INTO inspection
+(
+    hsisid,
+    score,
+    `date`,
+    description,
+    `type`,
+    inspector_id
+)
+VALUES
+(
+    p_hsisid,
+    p_score,
+    p_date,
+    p_description,
+    p_type,
+    v_inspector_id
+);
 
     SET p_inspection_id = LAST_INSERT_ID();
 
     IF p_violations IS NOT NULL AND JSON_LENGTH(p_violations) > 0 THEN
-      INSERT INTO violation
-        (inspection_id, hsisid, `date`, questionno, violationcode, severity,
-         shortdesc, inspectedby, comments, pointvalue, observationtype, violationtype)
+     INSERT INTO violation
+(
+ inspection_id,
+ hsisid,
+ `date`,
+ questionno,
+ violationcode,
+ severity,
+ shortdesc,
+ inspector_id,
+ comments,
+ pointvalue,
+ observationtype,
+ violationtype
+)
       SELECT p_inspection_id, p_hsisid, p_date,
-             jt.question_no, jt.violation_code, jt.severity, jt.short_desc,
-             COALESCE(NULLIF(jt.inspected_by, ''), p_inspector),
+             jt.question_no, jt.violation_code, jt.severity, jt.short_desc, v_inspector_id,
              jt.comments, jt.point_value, jt.observation_type, jt.violation_type
       FROM JSON_TABLE(p_violations, '$[*]' COLUMNS (
              question_no      INT           PATH '$.question_no',
@@ -439,10 +494,31 @@ BEGIN
   END IF;
 END$$
 
+-- Keep the lookup tables in step with restaurants added or edited later,
+-- so a new city, ZIP or facility type shows up in the queries that join
+-- through city_lookup, zip_code and facility_type.
+CREATE TRIGGER trg_restaurant_after_insert
+AFTER INSERT ON restaurant
+FOR EACH ROW
+BEGIN
+  INSERT IGNORE INTO city_lookup (city_name) VALUES (NEW.city);
+  INSERT IGNORE INTO zip_code (postalcode) VALUES (NEW.postalcode);
+  INSERT IGNORE INTO state_lookup (state_code) VALUES (NEW.state);
+  IF NEW.facilitytype IS NOT NULL THEN
+    INSERT IGNORE INTO facility_type (facility_type) VALUES (NEW.facilitytype);
+  END IF;
+END$$
+
 CREATE TRIGGER trg_restaurant_after_update
 AFTER UPDATE ON restaurant
 FOR EACH ROW
 BEGIN
+  INSERT IGNORE INTO city_lookup (city_name) VALUES (NEW.city);
+  INSERT IGNORE INTO zip_code (postalcode) VALUES (NEW.postalcode);
+  IF NEW.facilitytype IS NOT NULL THEN
+    INSERT IGNORE INTO facility_type (facility_type) VALUES (NEW.facilitytype);
+  END IF;
+
   IF NOT (OLD.name <=> NEW.name) THEN
     INSERT INTO restaurant_audit (hsisid, field_name, old_value, new_value, changed_by)
     VALUES (NEW.hsisid, 'name', OLD.name, NEW.name, CURRENT_USER());
@@ -477,7 +553,6 @@ CREATE TRIGGER trg_inspection_before_insert
 BEFORE INSERT ON inspection
 FOR EACH ROW
 BEGIN
-  SET NEW.inspector   = NULLIF(TRIM(NEW.inspector), '');
   SET NEW.`type`      = NULLIF(TRIM(NEW.`type`), '');
   SET NEW.description = NULLIF(TRIM(NEW.description), '');
 
@@ -496,6 +571,11 @@ FOR EACH ROW
 BEGIN
   DECLARE v_newest_id INT;
 
+  -- Keep the inspection_type lookup in step (for Q15).
+  IF NEW.`type` IS NOT NULL THEN
+    INSERT IGNORE INTO inspection_type (inspection_type) VALUES (NEW.`type`);
+  END IF;
+
   -- Make sure the restaurant's stats row exists and is current.
   CALL sp_refresh_restaurant_stats(NEW.hsisid);
 
@@ -507,6 +587,8 @@ BEGIN
 
   -- Only the newest inspection decides the flag
   -- (back-filling an old inspection should not change today's status).
+  -- Flagged means exactly "latest score below 80", the same rule used for the
+  -- initial load at the bottom of this file and shown by the app's badge.
   IF v_newest_id = NEW.inspection_id THEN
     IF NEW.score < 80 THEN
       UPDATE restaurant_stats SET is_flagged = TRUE
@@ -515,7 +597,7 @@ BEGIN
         INSERT INTO restaurant_flag_log (hsisid, inspection_id, action, score)
         VALUES (NEW.hsisid, NEW.inspection_id, 'FLAGGED', NEW.score);
       END IF;
-    ELSEIF NEW.score >= 90 THEN
+    ELSE
       UPDATE restaurant_stats SET is_flagged = FALSE
       WHERE hsisid = NEW.hsisid AND is_flagged = TRUE;
       IF ROW_COUNT() > 0 THEN
@@ -575,6 +657,14 @@ CREATE TRIGGER trg_violation_after_insert
 AFTER INSERT ON violation
 FOR EACH ROW
 BEGIN
+  -- Keep the violation lookups in step.
+  INSERT IGNORE INTO severity_lookup (severity_name) VALUES (NEW.severity);
+  IF NEW.observationtype IS NOT NULL THEN
+    INSERT IGNORE INTO observation_type (observation_type) VALUES (NEW.observationtype);
+  END IF;
+  IF NEW.violationtype IS NOT NULL THEN
+    INSERT IGNORE INTO violation_type_lookup (violation_type) VALUES (NEW.violationtype);
+  END IF;
   CALL sp_refresh_restaurant_stats(NEW.hsisid);
 END$$
 
