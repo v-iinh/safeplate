@@ -11,7 +11,7 @@ SafePlate provides public access to restaurant inspection grades and history whi
 - **Inspector Dashboard:** Identify flagged restaurants, repeat offenders, sudden score drops, the most improved restaurants, and differences between inspectors.
 - **Inspection Management:** Record inspections in a single transaction, validate inspection data, and automatically update restaurant statistics, flags, and lookup tables.
 - **Restaurant Management:** Add and update restaurant records with database-level validation and audit logging.
-- **Automated Testing:** Run 136 SQL tests in 10 sections covering the schema, data, queries, validation, transactions, and events.
+- **Automated Testing:** Run 138 SQL tests in 10 sections covering the schema, data, queries, validation, transactions, and events.
 
 ## Architecture
 
