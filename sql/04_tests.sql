@@ -141,13 +141,27 @@ CALL t_check('schema: all 8 triggers exist',
                           'trg_violation_before_insert', 'trg_violation_after_insert')) = 8,
   NULL);
 
-CALL t_check('schema: all 7 foreign keys exist',
-  (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
-   WHERE CONSTRAINT_SCHEMA = 'safeplate'
-     AND CONSTRAINT_NAME IN ('fk_restaurant_inspection', 'fk_inspector_inspection',
-                             'fk_inspection_violation', 'fk_inspector_violation',
-                             'fk_stats_restaurant', 'fk_flag_log_restaurant', 'fk_flag_log_inspection')) = 7,
-  NULL);
+CALL t_check('schema: all 15 foreign keys exist',
+ (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
+  WHERE CONSTRAINT_SCHEMA = 'safeplate'
+    AND CONSTRAINT_NAME IN (
+        'fk_restaurant_inspection',
+        'fk_inspector_inspection',
+        'fk_inspection_violation',
+        'fk_inspector_violation',
+        'fk_stats_restaurant',
+        'fk_flag_log_restaurant',
+        'fk_flag_log_inspection',
+        'fk_restaurant_city',
+        'fk_restaurant_zip',
+        'fk_restaurant_state',
+        'fk_restaurant_facility_type',
+        'fk_inspection_type',
+        'fk_violation_severity',
+        'fk_violation_observation_type',
+        'fk_violation_type'
+    )) = 15,
+ NULL);
 
 CALL t_check('schema: restaurant + date indexes exist on inspection and violation',
   (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS
@@ -902,6 +916,11 @@ CALL t_check('trigger: a new restaurant''s city, ZIP and facility type are added
 
 CALL sp_update_restaurant(@t3, 'Zz Test Diner Renamed', '33 Test St', 'Ste 2', 'Zz Test City Two',
                           '99992', '(919) 555-0303', 'Zz Test Facility Two');
+CALL t_expect_error(
+    'foreign key: a city in use cannot be deleted from city_lookup',
+    'foreign key constraint',
+    "DELETE FROM city_lookup WHERE city_name = 'Zz Test City Two'"
+);
 CALL t_check('trigger: changing all 7 fields writes 7 audit rows, one per field',
              (SELECT COUNT(DISTINCT field_name) FROM restaurant_audit WHERE hsisid = @t3) = 7
              AND (SELECT COUNT(*) FROM restaurant_audit WHERE hsisid = @t3) = 7,
@@ -964,6 +983,11 @@ CALL t_check('trigger: restaurant_stats refreshed (count, average, latest score,
              NULL);
 
 CALL sp_record_inspection(@t1, '2024-03-01', 96, 'Zz Test Type', 'test inspector', NULL, NULL, @insp2);
+CALL t_expect_error(
+    'foreign key: an inspection type in use cannot be deleted',
+    'foreign key constraint',
+    "DELETE FROM inspection_type WHERE inspection_type = 'Zz Test Type'"
+);
 CALL t_check('sp_record_inspection: reuses an existing inspector (name match ignores case)',
              (SELECT COUNT(*) FROM inspector WHERE LOWER(inspector) = 'test inspector') = 1
              AND (SELECT inspector_id FROM inspection WHERE inspection_id = @insp2) = @test_inspector,
