@@ -194,11 +194,6 @@ JOIN restaurant r
 LEFT JOIN inspector i
     ON i.inspector = s.inspector;
 
-INSERT INTO inspection_type (inspection_type)
-SELECT DISTINCT type
-FROM inspection_stage
-WHERE type IS NOT NULL;
-
 DROP TABLE inspection_stage;
 
 -- =====================================================
