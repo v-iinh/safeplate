@@ -112,7 +112,7 @@ The database also includes:
 - **6 stored procedures:** `sp_search_restaurants`, `sp_restaurant_report`, `sp_add_restaurant`, `sp_update_restaurant`, `sp_record_inspection`, `sp_refresh_restaurant_stats`
 - **8 triggers** that validate and clean data, refresh statistics, set flags, update lookup tables, and log restaurant changes
 - **2 scheduled events:** a nightly rebuild of `restaurant_stats` and a weekly purge of audit history older than two years
-- **7 foreign keys** and **2 indexes**
+- **15 foreign keys** and **2 indexes**
 
 The database supports:
 
